@@ -917,7 +917,7 @@ button, .pick-btn, .views, .chip, .tile, .ico, .tag, .seg, .ency-patch, .ev-head
   <div class="hero" id="hero"></div>
 
   <main class="map" id="map"></main>
-  <p class="build-tag">해독기 판: 2026-11-30 01:38</p>
+  <p class="build-tag">해독기 판: 2026-11-30 01:55</p>
   </div>
 
   <section class="ctest" id="v-test" hidden aria-label="색 판독 시험">
@@ -2169,15 +2169,16 @@ const RUNLOG_HIST = {"vers": ["2.0.0", "2.0.1", "2.1.0", "2.1.1", "2.1.2"], "ite
     const grid = bandGrid(im, line, T16.H);
     const r = readGrid(grid, T16);
     const n = r.seq.length;
-    if (r.cost > MAX_COST || n < 2) return null;
-    /* 색 경계로 나눈 결과가 규칙에 맞는 글자 수(본문 3의 배수 + 확인 글자)면 그것을 씀 */
-    if (im.rgb) {
+    /* 색 경계로 나눈 결과가 규칙에 맞는 글자 수(본문 3의 배수 + 확인 글자)면 그것을 씀.
+     * 예전 판독의 비용(MAX_COST)보다 먼저 봄: 색 글자를 예전 방식으로 나누면 비용이 높게 나와 멀쩡한 색 줄을 버리던 문제 (2026-11-29 2.1.2 제보, 쪽마다 1~2줄씩 빠짐) */
+    if (im.rgb && n >= 2) {
       const cs = readColorSegments(im, line, T16, grid);
       if (cs.length >= 4 && (cs.length - 1) % 3 === 0 && cs.length - 1 <= 72) {
         const rgb2 = cs.map(q => charRgb(im, line, grid, q.x0, q.x1));
         return { seq: cs, rgb: rgb2, old: false, line, seg: 'color' };
       }
     }
+    if (r.cost > MAX_COST || n < 2) return null;
     const rgb = r.seq.map(q => charRgb(im, line, grid, q.x0, q.x1));
     let same = 0, pairs = 0;
     for (let i = 1; i < n - 1; i++) if (rgb[i] && rgb[i - 1]) { pairs++; if (dist(rgb[i], rgb[i - 1]) < 30) same++; }
