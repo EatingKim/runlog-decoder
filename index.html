@@ -911,7 +911,7 @@ button, .pick-btn, .views, .chip, .tile, .ico, .tag, .seg, .ency-patch, .ev-head
   <div class="hero" id="hero"></div>
 
   <main class="map" id="map"></main>
-  <p class="build-tag">해독기 판: 2026-11-30 01:12</p>
+  <p class="build-tag">해독기 판: 2026-11-30 01:18</p>
   </div>
 
   <section class="ctest" id="v-test" hidden aria-label="색 판독 시험">
@@ -3247,9 +3247,10 @@ const RUNLOG_OCR_TEMPLATES2 = {"H":23,"chars":{"2":{"w":18,"g":[1,2,19,62,106,14
       /* 모든 탭에 늘 보임 (사용자 2026-11-29 "모든 탭에 다 들어가야"). 바뀐 것이 없으면 0으로 흐리게 */
       b.hidden = !PATCH_VER; b.className = 'ency-patch' + (n ? '' : ' none') + (ency.patch ? ' on' : ''); b.setAttribute('aria-pressed', !!ency.patch); b.innerHTML = '<span class="sw" aria-hidden="true"></span>' + PATCH_VER + ' 바뀐 것만 <b>' + n + '</b>';
       const opts = [['', '이름순']].concat(k === 'module' ? [['kw', '발동 조건순']] : []).concat(n ? [['patch', '최근 변경순']] : []);
-      if (!opts.some(o => o[0] === (ency.sort || ''))) ency.sort = '';
+      /* 정렬 UI 뺌, 늘 이름순 (사용자 2026-11-29 "정렬 자체를 이름순으로만 놓고 정렬 UI를 빼버리자") */
+      ency.sort = '';
       /* 정렬: 둥근 묶음 버튼 + 미끄러지는 선택 표시 (사용자 2026-11-22 "정렬 쪽 UI도 디자인을 바꾸자") */
-       $('ency-sort').innerHTML = opts.length ? '<span class="sort-lbl" aria-hidden="true">⇅</span><span class="seg" role="group" aria-label="정렬"><span class="seg-pill" aria-hidden="true"></span>' +
+       $('ency-sort').innerHTML = false ? '<span class="sort-lbl" aria-hidden="true">⇅</span><span class="seg" role="group" aria-label="정렬"><span class="seg-pill" aria-hidden="true"></span>' +
         opts.map(([v, t]) => '<button type="button" data-sort="' + v + '" aria-pressed="' + ((ency.sort || '') === v) + '" class="' + ((ency.sort || '') === v ? 'on' : '') + '">' + t + '</button>').join('') + '</span>' : '';
       segPill();
       const ea = $('ency-evall'); ea.hidden = k !== 'event'; ea.textContent = evOpen.size ? '모두 접기' : '모두 펼치기'; }
