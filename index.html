@@ -499,7 +499,7 @@ mark.d-old { background: none; color: #ff8a8a; text-decoration: line-through; te
 mark.d-new { background: color-mix(in srgb, #6fd08c 16%, transparent); color: #8ff0aa; font-weight: 700; padding: 0 1px; }
 mark.d-new b, mark.d-old b { color: inherit; }
 mark.d-old .kw, mark.d-new .kw { text-decoration: inherit; }
-mark.d-new:has(.kw), mark.d-old:has(.kw) { padding: 0; background: none; }
+mark.d-new.chip, mark.d-old:has(.kw) { padding: 0; background: none; }
 mark.d-new .kw { outline: 1px solid #6fd08c; }
 mark.d-old .kw { outline: 1px solid #ff8a8a; }
 .vi p.vl-old .kw { opacity: .7; }
@@ -811,7 +811,11 @@ button, .pick-btn, .views, .chip, .tile, .ico, .tag, .seg, .ency-patch, .ev-head
 .hist-list p { margin: 0 !important; font-size: .76rem !important; line-height: 1.5; }
 .hist-list li:not(:first-child) p { color: var(--dust) !important; }
 .hist-list .hn { display: block; font-size: .72rem; color: #e8c35a; margin-bottom: 2px; }
-.hist-list mark.d-new { background: color-mix(in srgb, #6fd08c 22%, transparent); color: #9ff0b8; border-radius: 2px; padding: 0 1px; }
+.hist-list mark.d-new { --hc: #6fd08c; background: color-mix(in srgb, var(--hc) 22%, transparent); color: color-mix(in srgb, var(--hc) 60%, #fff); border-radius: 2px; padding: 0 1px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.hist-list mark.d-new.dn { --hc: #ff6b6b; }
+.hist-list mark.d-new.chg { --hc: #e8c35a; }
+.hist-list mark.d-new.chip { background: none; padding: 0; }
+.hist-list mark.d-new .kw { outline-color: var(--hc); }
 .ctest { display: grid; gap: 12px; padding: 4px 0 30px; }
 .ct-h { margin: 0; font-size: 1.1rem; } .ct-h small { font-size: .74rem; color: var(--dust); font-weight: 400; margin-left: 6px; }
 .ct-p { margin: 0; color: var(--dust); font-size: .86rem; }
@@ -903,7 +907,7 @@ button, .pick-btn, .views, .chip, .tile, .ico, .tag, .seg, .ency-patch, .ev-head
   <div class="hero" id="hero"></div>
 
   <main class="map" id="map"></main>
-  <p class="build-tag">해독기 판: 2026-11-30 00:46</p>
+  <p class="build-tag">해독기 판: 2026-11-30 00:49</p>
   </div>
 
   <section class="ctest" id="v-test" hidden aria-label="색 판독 시험">
@@ -3105,7 +3109,13 @@ const RUNLOG_OCR_TEMPLATES2 = {"H":23,"chars":{"2":{"w":18,"g":[1,2,19,62,106,14
   const HIST = (typeof RUNLOG_HIST !== 'undefined' && RUNLOG_HIST) || null;
   const histOpen = new Set();
   const H_TOK = /\d+(?:\.\d+)?%?|[^\d\s,.:()/]+|[\s,.:()/]+/g;
-  function hDiff(a, b) { //a → b에서 b의 바뀐 토큰에 표시
+  /* 판마다 패치노트 태그 (사용자 2026-11-29 "상향은 초록, 하향은 빨강"): VTAG[판][분류/번호] = 상향·하향·변경… */
+  let VTAG = null;
+  function verTag(ver, key) {
+    if (!VTAG) { VTAG = {}; ((typeof RUNLOG_VERSIONS !== 'undefined' && RUNLOG_VERSIONS) || []).forEach(v => { const m = VTAG[v.ver] = {}; (v.detail || []).forEach(sec => sec.items.forEach(it => { const k = patchKey(sec.title, it.name); if (k && it.tag) m[k] = it.tag; })); }); }
+    return (VTAG[ver] || {})[key] || '';
+  }
+  function hDiff(a, b, cls) { //a → b에서 b의 바뀐 토큰에 표시. cls: 상향 up · 하향 dn · 그 밖 chg
     const A = a.match(H_TOK) || [], B = b.match(H_TOK) || [], n = A.length, m = B.length, L = Array.from({ length: n + 1 }, () => new Int16Array(m + 1));
     for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
     const db = new Set(); let i = 0, j = 0;
@@ -3115,8 +3125,11 @@ const RUNLOG_OCR_TEMPLATES2 = {"H":23,"chars":{"2":{"w":18,"g":[1,2,19,62,106,14
     const KP = new RegExp('^(?:' + Object.keys(KW_CLS).join('|') + ')(?:\\s*\\d+)?\\s*:'), pm = KP.exec(B.join(''));
     let chipCh = false;
     if (pm) { let len = 0; B.forEach((t, k) => { if (len < pm[0].length && db.has(k)) { db.delete(k); chipCh = true; } len += t.length; }); }
-    let h = fmtDesc(B.map((t, k) => db.has(k) && /\S/.test(t) && !/^[\s,.:()/]+$/.test(t) ? '\u0001' + t + '\u0002' : t).join('')).replace(/\u0001/g, '<mark class="d-new">').replace(/\u0002/g, '</mark>');
-    if (chipCh) h = h.replace(/(<span class="kw[^"]*"[^>]*>[^<]*<\/span>)/, '<mark class="d-new">$1</mark>');
+    /* 바뀐 낱말 사이의 띄어쓰기·문장부호도 묶어 한 덩어리로 표시 (사용자 2026-11-29 "띄엄띄엄 → 한 번에 연결") */
+    const s = B.map((t, k) => db.has(k) && /\S/.test(t) && !/^[\s,.:()/]+$/.test(t) ? '\u0001' + t + '\u0002' : t).join('').replace(/\u0002([\s,.:()/]*)\u0001/g, '$1');
+    const mk = '<mark class="d-new ' + (cls || 'chg') + '">';
+    let h = fmtDesc(s).replace(/\u0001/g, mk).replace(/\u0002/g, '</mark>');
+    if (chipCh) h = h.replace(/(<span class="kw[^"]*"[^>]*>[^<]*<\/span>)/, mk.replace('d-new', 'd-new chip') + '$1</mark>');
     return h;
   }
   function histRows(k, v) {
@@ -3132,7 +3145,7 @@ const RUNLOG_OCR_TEMPLATES2 = {"H":23,"chars":{"2":{"w":18,"g":[1,2,19,62,106,14
     if (!rows) return '';
     const body = rows.slice().reverse().map((r, ri, arr) => { const prev = arr[ri + 1]; //새 판이 위
       return '<li class="' + (r.wip ? 'wip' : '') + '"><span class="hv">' + esc(r.ver) + '</span><div>' + (prev && r.name && prev.name && r.name !== prev.name ? '<b class="hn">' + esc(prev.name) + ' → ' + esc(r.name) + '</b>' : '') +
-        '<p>' + (prev ? hDiff(prev.d, r.d).replace(/\n/g, '<br>') : fmtDesc(r.d).replace(/\n/g, '<br>')) + '</p></div></li>'; }).join('');
+        '<p>' + (prev ? hDiff(prev.d, r.d, { 상향: 'up', 하향: 'dn' }[verTag(r.ver, k + '/' + v)]).replace(/\n/g, '<br>') : fmtDesc(r.d).replace(/\n/g, '<br>')) + '</p></div></li>'; }).join('');
     return '<div class="hist"><button type="button" class="hist-btn" data-hist="' + k + '/' + v + '" aria-expanded="' + histOpen.has(k + '/' + v) + '">변경 이력 <b>' + rows.length + '</b><i aria-hidden="true">▾</i></button>' +
       '<ol class="hist-list">' + body + '</ol></div>';
   }
