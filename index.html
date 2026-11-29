@@ -507,13 +507,16 @@ mark.d-old .kw { outline: 1px solid #ff8a8a; }
 .vi p.vl-dim, details.vd p.vl-dim { color: var(--dust); font-size: 0.76rem; }
 .ency-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
 .ency-cats { display: flex; flex-wrap: wrap; gap: 4px; }
+.ency-tools { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; min-height: 30px; }
+.ency-tr { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-left: auto; }
+.ency-evall { border-radius: 999px !important; clip-path: none !important; font-size: .78rem; padding: 3px 12px; }
 .ency-cats button, .ency-grades button { border-radius: 999px; padding: 3px 12px; font-size: 0.8rem; color: var(--dust); }
 .ency-cats button.on { color: var(--bone); border-color: var(--void); background: color-mix(in srgb, var(--void) 18%, var(--ground)); }
 .ency-cats button b { font-weight: 400; font-size: 0.72rem; color: var(--dust); margin-left: 4px; font-variant-numeric: tabular-nums; }
 .ency-grades { display: flex; flex-wrap: wrap; gap: 4px; }
 .ency-grades button { font-size: 0.74rem; padding: 1px 10px; }
 .ency-grades button.on { border-color: currentColor; background: color-mix(in srgb, currentColor 14%, var(--ground)); }
-#ency-q { flex: 1 1 220px; max-width: 320px; box-sizing: border-box; background: var(--rock); color: var(--bone); border: 1px solid var(--seam); border-radius: 999px; padding: 5px 14px; font: inherit; font-size: 0.82rem; }
+#ency-q { flex: 1 1 220px; max-width: 360px; box-sizing: border-box; background: var(--rock); color: var(--bone); border: 1px solid var(--seam); border-radius: 999px; padding: 5px 14px; font: inherit; font-size: 0.82rem; }
 #ency-q:focus-visible { outline: 2px solid var(--void); outline-offset: 1px; }
 .ency-grid { display: grid; gap: 4px; }
 .eg { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 8px; }
@@ -908,7 +911,7 @@ button, .pick-btn, .views, .chip, .tile, .ico, .tag, .seg, .ency-patch, .ev-head
   <div class="hero" id="hero"></div>
 
   <main class="map" id="map"></main>
-  <p class="build-tag">해독기 판: 2026-11-30 00:57</p>
+  <p class="build-tag">해독기 판: 2026-11-30 01:09</p>
   </div>
 
   <section class="ctest" id="v-test" hidden aria-label="색 판독 시험">
@@ -928,9 +931,15 @@ button, .pick-btn, .views, .chip, .tile, .ico, .tag, .seg, .ency-patch, .ev-head
   <section class="ency" id="v-ency" hidden aria-label="백과사전">
     <div class="ency-bar">
       <div class="ency-cats" id="ency-cats" role="tablist"></div>
-      <span class="ency-sort" id="ency-sort"></span>
-      <button type="button" id="ency-patch" class="ency-patch" hidden></button>
+    </div>
+    <!-- 모든 탭이 같은 배치 (사용자 2026-11-29 "서브 탭마다 UI 배치가 다 다른데 맞춰봐"): 왼쪽 검색, 오른쪽 정렬 · 바뀐 것만 · (이벤트) 모두 펼치기 -->
+    <div class="ency-tools">
       <input type="search" id="ency-q" placeholder="이름·설명·키워드 검색" aria-label="백과사전 검색">
+      <span class="ency-tr">
+        <span class="ency-sort" id="ency-sort"></span>
+        <button type="button" id="ency-patch" class="ency-patch" hidden></button>
+        <button type="button" id="ency-evall" class="ency-evall" data-evall hidden></button>
+      </span>
     </div>
     <div class="ency-grades" id="ency-grades"></div>
     <div class="ency-grades ency-roles" id="ency-cls" hidden></div>
@@ -3240,9 +3249,10 @@ const RUNLOG_OCR_TEMPLATES2 = {"H":23,"chars":{"2":{"w":18,"g":[1,2,19,62,106,14
       const opts = [['', '이름순']].concat(k === 'module' ? [['kw', '발동 조건순']] : []).concat(n ? [['patch', '최근 변경순']] : []);
       if (!opts.some(o => o[0] === (ency.sort || ''))) ency.sort = '';
       /* 정렬: 둥근 묶음 버튼 + 미끄러지는 선택 표시 (사용자 2026-11-22 "정렬 쪽 UI도 디자인을 바꾸자") */
-      $('ency-sort').innerHTML = opts.length > 1 ? '<span class="sort-lbl" aria-hidden="true">⇅</span><span class="seg" role="group" aria-label="정렬"><span class="seg-pill" aria-hidden="true"></span>' +
+       $('ency-sort').innerHTML = opts.length ? '<span class="sort-lbl" aria-hidden="true">⇅</span><span class="seg" role="group" aria-label="정렬"><span class="seg-pill" aria-hidden="true"></span>' +
         opts.map(([v, t]) => '<button type="button" data-sort="' + v + '" aria-pressed="' + ((ency.sort || '') === v) + '" class="' + ((ency.sort || '') === v ? 'on' : '') + '">' + t + '</button>').join('') + '</span>' : '';
-      segPill(); }
+      segPill();
+      const ea = $('ency-evall'); ea.hidden = k !== 'event'; ea.textContent = evOpen.size ? '모두 접기' : '모두 펼치기'; }
     $('ency-cats').innerHTML = ENCY_CATS.map(([c, t]) => '<button type="button" role="tab" data-cat="' + c + '" aria-selected="' + (c === k) + '" class="' + (c === k ? 'on' : '') + '">' + t + '<b>' + encyIds(c, false).length + '</b></button>').join('');
     const gs = k === 'curse' ? [] : [...new Set(eList(k).map(v => eGroup(k, v)))].sort((a, b) => a - b);
     [...ency.g].forEach(g => { if (!gs.includes(g)) ency.g.delete(g); });
@@ -3268,7 +3278,7 @@ const RUNLOG_OCR_TEMPLATES2 = {"H":23,"chars":{"2":{"w":18,"g":[1,2,19,62,106,14
     if (byKw) Object.values(groups).forEach(a => a.sort((p, q) => gradeOf(k, p) - gradeOf(k, q))); //정렬은 안정적이라 같은 등급 안은 이름순 그대로
     const gLabel = g => byKw ? (KO[g] || '발동 조건 없음') : groupLabel(k, g), gCls = g => byKw ? (KO[g] ? 'kw-' + KW_CLS[KO[g]] : '') : groupCls(k, g);
     const order = Object.keys(groups).map(Number).sort((a, b) => a - b);
-    $('ency-grid').innerHTML = (k === 'event' && ids.length ? '<div class="ev-tools"><button type="button" data-evall>' + (evOpen.size ? '모두 접기' : '모두 펼치기') + '</button></div>' : '') + (ids.length ? order.map(g => '<h2 class="eg-h ' + gCls(g) + '"><span>' + gLabel(g) + '</span><b class="num">' + groups[g].length + '</b></h2>' +
+    $('ency-grid').innerHTML =  (ids.length ? order.map(g => '<h2 class="eg-h ' + gCls(g) + '"><span>' + gLabel(g) + '</span><b class="num">' + groups[g].length + '</b></h2>' +
       '<div class="eg' + (k === 'event' ? ' eg-ev' : '') + '">' + groups[g].map(v => encyCard(k, v)).join('') + '</div>').join('') : '<p class="ency-empty">' + (ency.patch && !eList(k).some(v => patchMap()[k + '/' + v]) ? '이 분류에는 ' + PATCH_VER + '에서 바뀐 항목이 없습니다.' : '찾는 항목이 없습니다.') + '</p>');
   }
   function setView(v) {
@@ -3428,15 +3438,21 @@ const RUNLOG_OCR_TEMPLATES2 = {"H":23,"chars":{"2":{"w":18,"g":[1,2,19,62,106,14
     if (hb) { const key = hb.dataset.hist, card = hb.closest('.ec'); if (histOpen.has(key)) histOpen.delete(key); else histOpen.add(key);
       card.classList.toggle('hopen', histOpen.has(key)); hb.setAttribute('aria-expanded', histOpen.has(key)); return; }
     if (e.target.closest('[data-evall]')) { //모두 펼치기·접기 (보이는 이벤트 전부)
-      const cards = [...$('ency-grid').querySelectorAll('.ec.ev')];
-      if (evOpen.size) evOpen.clear(); else cards.forEach(c => evOpen.add(+c.dataset.ev));
-      encyRender(); return;
+      evAll(); return;
     }
     const h = e.target.closest('.ev-head'); if (!h) return;
     const card = h.closest('.ec.ev'), v = +card.dataset.ev;
     if (evOpen.has(v)) evOpen.delete(v); else evOpen.add(v);
     card.classList.toggle('open', evOpen.has(v)); h.setAttribute('aria-expanded', evOpen.has(v));
   });
+  $('ency-evall').addEventListener('click', () => evAll());
+  function evAll() {
+    {
+      const cards = [...$('ency-grid').querySelectorAll('.ec.ev')];
+      if (evOpen.size) evOpen.clear(); else cards.forEach(c => evOpen.add(+c.dataset.ev));
+      encyRender();
+    }
+  }
   $('ency-patch').addEventListener('click', () => { ency.patch = !ency.patch; encyRender(); });
   $('ency-sort').addEventListener('click', e => { const b = e.target.closest('[data-sort]'); if (!b) return; ency.sort = b.dataset.sort; encyRender(); });
   /* 카드의 패치 딱지 → 아카이브의 그 항목 (그 판을 펼치고, 단락을 열고, 항목으로 스크롤) */
