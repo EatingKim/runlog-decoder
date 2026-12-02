@@ -917,7 +917,7 @@ button, .pick-btn, .views, .chip, .tile, .ico, .tag, .seg, .ency-patch, .ev-head
   <div class="hero" id="hero"></div>
 
   <main class="map" id="map"></main>
-  <p class="build-tag">해독기 판: 2026-12-02 11:40</p>
+  <p class="build-tag">해독기 판: 2026-12-02 11:47</p>
   </div>
 
   <section class="ctest" id="v-test" hidden aria-label="색 판독 시험">
@@ -3093,6 +3093,8 @@ const RUNLOG_OCR_TEMPLATES2 = {"H":23,"chars":{"2":{"w":18,"g":[1,2,19,62,106,14
     const find = k => { const i = (N[k] || []).findIndex(x => x && (x.replace(/\s/g, '') === nm0 || x.replace(/\s/g, '').replace(/모델(\(.*\))?$/, '') === nm0)); return i > 0 ? k + '/' + i : ''; };
     const hint = /모듈/.test(title) ? 'module' : /유물/.test(title) ? 'relic' : /물약/.test(title) ? 'potion' : /하수인/.test(title) ? 'minion' : null;
     if (/^적/.test(title)) { const e = EN_BY_NAME[nm0]; if (e) return 'enemy/' + e.id; }
+    /* 키워드·용어·시스템 항목은 용어 탭으로 (사용자 2026-12-02 "키워드도 바뀐거 있는데 왜 적용 안됨"): 소생·명상·마나·불굴·망각·광폭화·필드 효과 등 */
+    if (/키워드|용어|시스템/.test(title)) { const tm = (N.terms || []).find(x => x.name.replace(/\s/g, '') === nm0); if (tm) return 'term/' + tm.id; }
     if (hint) { const r = find(hint); if (r) return r; }
     if (/^(시스템|화면|버그|그 밖|요약|난이도)/.test(title)) return '';
     for (const k of ['relic', 'module', 'potion', 'minion']) { const r = find(k); if (r) return r; }
@@ -3229,6 +3231,7 @@ const RUNLOG_OCR_TEMPLATES2 = {"H":23,"chars":{"2":{"w":18,"g":[1,2,19,62,106,14
       if (fl.length) extra += '<div class="ev-follow"><div class="ev-fh">이어지는 선택지</div>' + fl.map(b => '<div class="ev-fstep"><div class="ev-fs">' + esc(b.h) + '</div><div class="ev-opts">' + b.rows.filter(r => r[1]).map(r => optRow(r[0], r[1], r[2])).join('') + '</div></div>').join('') + '</div>';
     } else if (k === 'term') {
       const g = termGroup(v);
+      { const pt = patchTag(k, v); if (pt) tags.unshift(pt); } //용어도 패치 딱지 (2026-12-02)
       cls = KW_CLS[name] ? 'kw-' + KW_CLS[name] : ['gk', 'gs', 'gt'][g];
       if (g === 0) {
         const n = eList('module').filter(m => MM(m)[0].split('·').includes(name)).length;
