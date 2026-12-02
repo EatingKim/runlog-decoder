@@ -519,6 +519,11 @@ mark.d-old .kw { outline: 1px solid #ff8a8a; }
 .ec.gone h3 { text-decoration: line-through; text-decoration-color: color-mix(in srgb, #ff9d5c 70%, transparent); }
 .gone-why { margin: 6px 0 0 !important; font-size: .74rem !important; color: var(--dust) !important; }
 .gone-why b { color: #ff9d5c; font-weight: 700; }
+.gone-why a { color: var(--bone); text-decoration: underline dotted; }
+.ency-grades .gone-chip { color: #ff9d5c; margin-left: 8px; }
+.ency-grades .gone-chip b { font-weight: 400; margin-left: 4px; font-size: .7rem; }
+.eg-h.gone-h { color: #ff9d5c; }
+.gone-note { margin: -4px 0 6px; font-size: .78rem; color: var(--dust); }
 .ency-evall { border-radius: 999px !important; clip-path: none !important; font-size: .78rem; padding: 3px 12px; }
 .ency-cats button, .ency-grades button { border-radius: 999px; padding: 3px 12px; font-size: 0.8rem; color: var(--dust); }
 .ency-cats button.on { color: var(--bone); border-color: var(--void); background: color-mix(in srgb, var(--void) 18%, var(--ground)); }
@@ -921,7 +926,7 @@ button, .pick-btn, .views, .chip, .tile, .ico, .tag, .seg, .ency-patch, .ev-head
   <div class="hero" id="hero"></div>
 
   <main class="map" id="map"></main>
-  <p class="build-tag">해독기 판: 2026-12-02 11:59</p>
+  <p class="build-tag">해독기 판: 2026-12-02 12:08</p>
   </div>
 
   <section class="ctest" id="v-test" hidden aria-label="색 판독 시험">
@@ -3281,6 +3286,41 @@ const RUNLOG_OCR_TEMPLATES2 = {"H":23,"chars":{"2":{"w":18,"g":[1,2,19,62,106,14
       (tags.length ? '<div class="ec-tags">' + tags.join('') + '</div>' : '') + st +
       (d ? '<p' + (k === 'event' ? ' class="ev-story"' : '') + '>' + fmtDesc(d, k === 'term' ? name : '') + '</p>' : k === 'minion' || k === 'enemy' ? '' : '<p class="dim">설명 없음</p>') + (k === 'enemy' ? encLine(v) : '') + extra + histHtml(k, v) + '</div></article>';
   }
+  /* 없어진 모듈 (사용자 2026-12-02 "삭제된 모듈"): 변경 이력(RUNLOG_HIST)에서 이름이 바뀌며 지금은 없는 모듈.
+   * {name, desc, ver: 없어진 판, id: 그 자리의 지금 모듈 번호}. 평소엔 숨기고 '없어진 모듈' 칩이나 '바뀐 것만'일 때만 보임 */
+  let GONE = null;
+  function goneMods() {
+    if (GONE) return GONE;
+    GONE = [];
+    const H = typeof RUNLOG_HIST !== 'undefined' && RUNLOG_HIST;
+    if (!H) return GONE;
+    const cur = new Set((N.module || []).filter(Boolean).map(x => x.replace(/\s/g, ''))), seen = new Set();
+    Object.entries(H.items).forEach(([key, rows]) => {
+      if (!key.startsWith('module/')) return;
+      const id = +key.split('/')[1];
+      rows.forEach((r, i) => {
+        const nm = (r[1] || '').trim(), nk = nm.replace(/\s/g, ''), nx = rows[i + 1];
+        if (!nm || cur.has(nk) || seen.has(nk) || !nx || (nx[1] || '').replace(/\s/g, '') === nk) return;
+        seen.add(nk);
+        GONE.push({ name: nm, desc: r[2] || '', ver: nx[0], id });
+      });
+    });
+    GONE.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+    return GONE;
+  }
+  /* '바뀐 것만'일 때 그 판에서 없어진 모듈을 맨 아래에 */
+  function goneSec(k) {
+    if (k !== 'module' || !ency.patch) return '';
+    const q = norm(ency.q || ''), gl = goneMods().filter(x => x.ver === PATCH_VER && (!q || norm(x.name + x.desc).includes(q)));
+    return gl.length ? '<h2 class="eg-h gone-h"><span>' + esc(PATCH_VER) + '에서 없어진 모듈</span><b class="num">' + gl.length + '</b></h2><div class="eg">' + gl.map(goneCard).join('') + '</div>' : '';
+  }
+  function goneCard(x) {
+    const now = N.module[x.id] && N.module[x.id].trim();
+    return '<article class="ec tm gone ' + gradeCls('module', gradeOf('module', x.id)) + '"><div><h3>' + esc(x.name) + '</h3>' +
+      '<div class="ec-tags"><span class="tag vt vt-삭제 ptag"><i aria-hidden="true">✕</i><b>삭제</b><small>' + esc(x.ver) + '</small></span>' + (classOf('module', x.id) > 0 ? classTag(x.id, 'module') : '') + '</div>' +
+      (x.desc ? '<p>' + fmtDesc(x.desc) + '</p>' : '') +
+      '<p class="gone-why"><b>' + esc(x.ver) + '에서 없어짐</b>' + (now ? ' · 그 자리는 지금 <a href="#ency" data-ency="module/' + x.id + '">' + esc(now) + '</a>' : '') + '</p></div></article>';
+  }
   let segLast = null; //정렬 선택 표시의 직전 자리 (다시 그려도 거기서 미끄러져 옴)
   function segPill() {
     const seg = document.querySelector('#ency-sort .seg'), pill = seg && seg.querySelector('.seg-pill'), on = seg && seg.querySelector('button.on');
@@ -3292,7 +3332,7 @@ const RUNLOG_OCR_TEMPLATES2 = {"H":23,"chars":{"2":{"w":18,"g":[1,2,19,62,106,14
   }
   function encyRender() {
     const k = ency.cat;
-    { const pm = patchMap(), n = eList(k).filter(v => pm[k + '/' + v]).length, b = $('ency-patch');
+    { const pm = patchMap(), n = eList(k).filter(v => pm[k + '/' + v]).length + (k === 'module' ? goneMods().filter(x => x.ver === PATCH_VER).length : 0), b = $('ency-patch');
       /* 모든 탭에 늘 보임 (사용자 2026-11-29 "모든 탭에 다 들어가야"). 바뀐 것이 없으면 0으로 흐리게 */
       b.hidden = !PATCH_VER; b.className = 'ency-patch' + (n ? '' : ' none') + (ency.patch ? ' on' : ''); b.setAttribute('aria-pressed', !!ency.patch); b.innerHTML = '<span class="sw" aria-hidden="true"></span>' + PATCH_VER + ' 바뀐 것만 <b>' + n + '</b>';
       const opts = [['', '이름순']].concat(k === 'module' ? [['kw', '발동 조건순']] : []).concat(n ? [['patch', '최근 변경순']] : []);
@@ -3307,7 +3347,8 @@ const RUNLOG_OCR_TEMPLATES2 = {"H":23,"chars":{"2":{"w":18,"g":[1,2,19,62,106,14
     const pOk = v => !ency.patch || !!patchMap()[k + '/' + v]; //'바뀐 것만'을 켜면 칩 숫자도 바뀐 것만 셈
     const gs = k === 'curse' ? [] : [...new Set(eList(k).map(v => eGroup(k, v)))].sort((a, b) => a - b);
     [...ency.g].forEach(g => { if (!gs.includes(g)) ency.g.delete(g); });
-    $('ency-grades').innerHTML = gs.length > 1 ? ['<button type="button" data-g="-1" class="' + (!ency.g.size ? 'on' : '') + '">전체</button>'].concat(gs.map(g => '<button type="button" data-g="' + g + '" class="' + groupCls(k, g) + ' tint' + (ency.g.has(g) ? ' on' : '') + '">' + groupLabel(k, g) + '</button>')).join('') : '';
+    $('ency-grades').innerHTML = gs.length > 1 ? ['<button type="button" data-g="-1" class="' + (!ency.g.size && !ency.gone ? 'on' : '') + '">전체</button>'].concat(gs.map(g => '<button type="button" data-g="' + g + '" class="' + groupCls(k, g) + ' tint' + (ency.g.has(g) && !ency.gone ? ' on' : '') + '">' + groupLabel(k, g) + '</button>')).join('') +
+      (k === 'module' && goneMods().length ? '<button type="button" data-gone class="gone-chip' + (ency.gone ? ' on' : '') + '">✕ 없어진 모듈<b class="num">' + goneMods().length + '</b></button>' : '') : '';
     /* 모듈 직업 줄 (전사·술사…): 등급 줄과 키워드 줄 사이 */
     const cs = k === 'module' ? [...new Set(eList(k).map(v => classOf(k, v)))].sort((a, b) => a - b) : [];
     [...ency.c].forEach(c => { if (!cs.includes(c)) ency.c.delete(c); });
@@ -3320,6 +3361,13 @@ const RUNLOG_OCR_TEMPLATES2 = {"H":23,"chars":{"2":{"w":18,"g":[1,2,19,62,106,14
     const subsShown = subs.filter(([val]) => ency.r.has(val) || eList(k).some(v => inCls(v) && subOf(k)(v).includes(val))); //직업을 고르면 그 직업에 없는 키워드 탭은 숨김
     $('ency-roles').innerHTML = subs.length ? ['<button type="button" data-r="" class="' + (!ency.r.size ? 'on' : '') + '">전체</button>'].concat(subsShown.map(([val, label, cls]) =>
       '<button type="button" data-r="' + esc(val) + '" class="' + cls + ' tint' + (ency.r.has(val) ? ' on' : '') + '">' + esc(label) + '<b class="num">' + eList(k).filter(v => inCls(v) && subOf(k)(v).includes(val)).length + '</b></button>')).join('') : '';
+    if (k !== 'module') ency.gone = false;
+    if (ency.gone) { //없어진 모듈만 (검색어는 적용)
+      $('ency-cls').hidden = true; $('ency-roles').hidden = true; //다른 필터 줄은 적용되지 않으니 숨김
+      const q = norm(ency.q || ''), gl = goneMods().filter(x => !q || norm(x.name + x.desc).includes(q));
+      $('ency-grid').innerHTML = gl.length ? '<h2 class="eg-h gone-h"><span>없어진 모듈</span><b class="num">' + gl.length + '</b></h2><p class="gone-note">패치로 없어진 모듈입니다. 지금 게임에는 나오지 않습니다.</p><div class="eg">' + gl.map(goneCard).join('') + '</div>' : '<p class="ency-empty">찾는 항목이 없습니다.</p>';
+      return;
+    }
     const ids = encyIds(k, true);
     /* 묶음별로: 등급은 하급 → 중급 → 상급 → 하자 (사용자 2026-11-08), 적은 막 순, 용어는 키워드 → 상태이상 → 용어 */
     const groups = {};
@@ -3330,7 +3378,7 @@ const RUNLOG_OCR_TEMPLATES2 = {"H":23,"chars":{"2":{"w":18,"g":[1,2,19,62,106,14
     const gLabel = g => byKw ? (KO[g] || '발동 조건 없음') : groupLabel(k, g), gCls = g => byKw ? (KO[g] ? 'kw-' + KW_CLS[KO[g]] : '') : groupCls(k, g);
     const order = Object.keys(groups).map(Number).sort((a, b) => a - b);
     $('ency-grid').innerHTML =  (ids.length ? order.map(g => '<h2 class="eg-h ' + gCls(g) + '"><span>' + gLabel(g) + '</span><b class="num">' + groups[g].length + '</b></h2>' +
-      '<div class="eg' + (k === 'event' ? ' eg-ev' : '') + '">' + groups[g].map(v => encyCard(k, v)).join('') + '</div>').join('') : '<p class="ency-empty">' + (ency.patch && !eList(k).some(v => patchMap()[k + '/' + v]) ? '이 분류에는 ' + PATCH_VER + '에서 바뀐 항목이 없습니다.' : '찾는 항목이 없습니다.') + '</p>');
+      '<div class="eg' + (k === 'event' ? ' eg-ev' : '') + '">' + groups[g].map(v => encyCard(k, v)).join('') + '</div>').join('') + goneSec(k) : goneSec(k) ? goneSec(k) : '<p class="ency-empty">' + (ency.patch && !eList(k).some(v => patchMap()[k + '/' + v]) ? '이 분류에는 ' + PATCH_VER + '에서 바뀐 항목이 없습니다.' : '찾는 항목이 없습니다.') + '</p>');
   }
   function setView(v) {
     const e = v === 'ency';
@@ -3523,7 +3571,9 @@ const RUNLOG_OCR_TEMPLATES2 = {"H":23,"chars":{"2":{"w":18,"g":[1,2,19,62,106,14
     else { set.add(val); if (set.size >= n) set.clear(); }
     encyRender();
   }
-  $('ency-grades').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; toggleTab(ency.g, +b.dataset.g, b.dataset.g === '-1', $('ency-grades').querySelectorAll('button').length - 1); });
+  $('ency-grades').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.hasAttribute('data-gone')) { ency.gone = !ency.gone; encyRender(); return; }
+    ency.gone = false; toggleTab(ency.g, +b.dataset.g, b.dataset.g === '-1', $('ency-grades').querySelectorAll('button').length - 1); });
   $('ency-cls').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; toggleTab(ency.c, +b.dataset.c, b.dataset.c === '-1', $('ency-cls').querySelectorAll('button').length - 1); });
   $('ency-roles').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; toggleTab(ency.r, b.dataset.r, b.dataset.r === '', $('ency-roles').querySelectorAll('button').length - 1); });
   $('ency-grid').addEventListener('click', e => { const b = e.target.closest('[data-kwsearch]'); if (!b) return; ency.q = ''; $('ency-q').value = ''; ency.g.clear(); ency.r = new Set([b.dataset.kwsearch]); goEncy('module'); /* 모듈 키워드 탭으로 */ });
