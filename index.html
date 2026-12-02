@@ -917,7 +917,7 @@ button, .pick-btn, .views, .chip, .tile, .ico, .tag, .seg, .ency-patch, .ev-head
   <div class="hero" id="hero"></div>
 
   <main class="map" id="map"></main>
-  <p class="build-tag">해독기 판: 2026-11-30 01:55</p>
+  <p class="build-tag">해독기 판: 2026-12-02 11:35</p>
   </div>
 
   <section class="ctest" id="v-test" hidden aria-label="색 판독 시험">
@@ -3099,6 +3099,12 @@ const RUNLOG_OCR_TEMPLATES2 = {"H":23,"chars":{"2":{"w":18,"g":[1,2,19,62,106,14
     const e = EN_BY_NAME[nm0]; return e ? 'enemy/' + e.id : '';
   };
   let PATCH = null, PATCH_VER = '';
+  /* 패치노트 항목 → [키, 태그]. 태그 없는 '이름 — 설명' 목록(술사 모듈 전체 목록 등)은 새 직업 판이면 신규, 아니면 변경 (사용자 2026-12-02 '바뀐 것만'에 술사 모듈이 안 잡힘) */
+  function patchItem(v, sec, it) {
+    if (it.tag) return [patchKey(sec.title, it.name), it.tag];
+    if (!/모듈/.test(sec.title) || !/ — /.test(it.name)) return ['', ''];
+    return [patchKey(sec.title, it.name.split(' — ')[0]), /새 직업/.test(v.title || '') ? '신규' : '변경'];
+  }
   function patchMap() {
     if (PATCH) return PATCH;
     PATCH = {};
@@ -3106,7 +3112,7 @@ const RUNLOG_OCR_TEMPLATES2 = {"H":23,"chars":{"2":{"w":18,"g":[1,2,19,62,106,14
     const cur = V.find(v => v.status === '현재' && (v.detail || []).length);
     if (!cur) return PATCH;
     PATCH_VER = cur.ver;
-    cur.detail.forEach((sec, si) => sec.items.forEach((it, ii) => { const key = patchKey(sec.title, it.name); if (key && it.tag) PATCH[key] = { ver: cur.ver, tag: it.tag, s: si, i: ii }; }));
+    cur.detail.forEach((sec, si) => sec.items.forEach((it, ii) => { const [key, tag] = patchItem(cur, sec, it); if (key && tag) PATCH[key] = { ver: cur.ver, tag, s: si, i: ii }; }));
     return PATCH;
   }
   const PT_ICO = { 상향: '▲', 하향: '▼', 변경: '◆', 교체: '⇄', 신규: '✦', 고침: '✎', 삭제: '✕' }; //패치 딱지 (사용자 2026-11-21 "상향 표시는 다른 디자인"): 카드 오른쪽 위 둥근 배지
@@ -3131,7 +3137,7 @@ const RUNLOG_OCR_TEMPLATES2 = {"H":23,"chars":{"2":{"w":18,"g":[1,2,19,62,106,14
   /* 판마다 패치노트 태그 (사용자 2026-11-29 "상향은 초록, 하향은 빨강"): VTAG[판][분류/번호] = 상향·하향·변경… */
   let VTAG = null;
   function verTag(ver, key) {
-    if (!VTAG) { VTAG = {}; ((typeof RUNLOG_VERSIONS !== 'undefined' && RUNLOG_VERSIONS) || []).forEach(v => { const m = VTAG[v.ver] = {}; (v.detail || []).forEach(sec => sec.items.forEach(it => { const k = patchKey(sec.title, it.name); if (k && it.tag) m[k] = it.tag; })); }); }
+    if (!VTAG) { VTAG = {}; ((typeof RUNLOG_VERSIONS !== 'undefined' && RUNLOG_VERSIONS) || []).forEach(v => { const m = VTAG[v.ver] = {}; (v.detail || []).forEach(sec => sec.items.forEach(it => { const [k, tag] = patchItem(v, sec, it); if (k && tag) m[k] = tag; })); }); }
     return (VTAG[ver] || {})[key] || '';
   }
   function hDiff(a, b, cls) { //a → b에서 b의 바뀐 토큰에 표시. cls: 상향 up · 하향 dn · 그 밖 chg
@@ -3279,7 +3285,8 @@ const RUNLOG_OCR_TEMPLATES2 = {"H":23,"chars":{"2":{"w":18,"g":[1,2,19,62,106,14
         opts.map(([v, t]) => '<button type="button" data-sort="' + v + '" aria-pressed="' + ((ency.sort || '') === v) + '" class="' + ((ency.sort || '') === v ? 'on' : '') + '">' + t + '</button>').join('') + '</span>' : '';
       segPill();
       const ea = $('ency-evall'); ea.hidden = k !== 'event'; ea.textContent = evOpen.size ? '모두 접기' : '모두 펼치기'; }
-    $('ency-cats').innerHTML = ENCY_CATS.map(([c, t]) => '<button type="button" role="tab" data-cat="' + c + '" aria-selected="' + (c === k) + '" class="' + (c === k ? 'on' : '') + '">' + t + '<b>' + encyIds(c, false).length + '</b></button>').join('');
+    $('ency-cats').innerHTML = ENCY_CATS.map(([c, t]) => '<button type="button" role="tab" data-cat="' + c + '" aria-selected="' + (c === k) + '" class="' + (c === k ? 'on' : '') + '">' + t + '<b>' + encyIds(c, false).filter(v => !ency.patch || patchMap()[c + '/' + v]).length + '</b></button>').join(''); //숫자도 '바뀐 것만'을 따름 (사용자 2026-12-02)
+    const pOk = v => !ency.patch || !!patchMap()[k + '/' + v]; //'바뀐 것만'을 켜면 칩 숫자도 바뀐 것만 셈
     const gs = k === 'curse' ? [] : [...new Set(eList(k).map(v => eGroup(k, v)))].sort((a, b) => a - b);
     [...ency.g].forEach(g => { if (!gs.includes(g)) ency.g.delete(g); });
     $('ency-grades').innerHTML = gs.length > 1 ? ['<button type="button" data-g="-1" class="' + (!ency.g.size ? 'on' : '') + '">전체</button>'].concat(gs.map(g => '<button type="button" data-g="' + g + '" class="' + groupCls(k, g) + ' tint' + (ency.g.has(g) ? ' on' : '') + '">' + groupLabel(k, g) + '</button>')).join('') : '';
@@ -3287,8 +3294,8 @@ const RUNLOG_OCR_TEMPLATES2 = {"H":23,"chars":{"2":{"w":18,"g":[1,2,19,62,106,14
     const cs = k === 'module' ? [...new Set(eList(k).map(v => classOf(k, v)))].sort((a, b) => a - b) : [];
     [...ency.c].forEach(c => { if (!cs.includes(c)) ency.c.delete(c); });
     $('ency-cls').hidden = cs.length < 2;
-    $('ency-cls').innerHTML = cs.length > 1 ? ['<button type="button" data-c="-1" class="' + (!ency.c.size ? 'on' : '') + '">전체</button>'].concat(cs.map(c => '<button type="button" data-c="' + c + '" class="' + CLASS_CLS[c] + ' tint' + (ency.c.has(c) ? ' on' : '') + '">' + CLASS_TXT[c] + '<b class="num">' + eList(k).filter(v => classOf(k, v) === c).length + '</b></button>')).join('') : '';
-    const inCls = v => k !== 'module' || !ency.c.size || ency.c.has(classOf(k, v));
+    $('ency-cls').innerHTML = cs.length > 1 ? ['<button type="button" data-c="-1" class="' + (!ency.c.size ? 'on' : '') + '">전체</button>'].concat(cs.map(c => '<button type="button" data-c="' + c + '" class="' + CLASS_CLS[c] + ' tint' + (ency.c.has(c) ? ' on' : '') + '">' + CLASS_TXT[c] + '<b class="num">' + eList(k).filter(v => classOf(k, v) === c && pOk(v)).length + '</b></button>')).join('') : '';
+    const inCls = v => (k !== 'module' || !ency.c.size || ency.c.has(classOf(k, v))) && pOk(v);
     const subs = subTabs(k);
     [...ency.r].forEach(x => { if (!subs.some(t => t[0] === x)) ency.r.delete(x); });
     $('ency-roles').hidden = !subs.length;
