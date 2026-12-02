@@ -917,7 +917,7 @@ button, .pick-btn, .views, .chip, .tile, .ico, .tag, .seg, .ency-patch, .ev-head
   <div class="hero" id="hero"></div>
 
   <main class="map" id="map"></main>
-  <p class="build-tag">해독기 판: 2026-12-02 11:35</p>
+  <p class="build-tag">해독기 판: 2026-12-02 11:40</p>
   </div>
 
   <section class="ctest" id="v-test" hidden aria-label="색 판독 시험">
@@ -3105,6 +3105,16 @@ const RUNLOG_OCR_TEMPLATES2 = {"H":23,"chars":{"2":{"w":18,"g":[1,2,19,62,106,14
     if (!/모듈/.test(sec.title) || !/ — /.test(it.name)) return ['', ''];
     return [patchKey(sec.title, it.name.split(' — ')[0]), /새 직업/.test(v.title || '') ? '신규' : '변경'];
   }
+  /* 한 항목이 여러 개를 바꾸는 경우까지: '난이도와 저주'의 저주 강화 표처럼 줄이 '저주 이름:'으로 시작하면 그 저주도 변경 (사용자 2026-12-02 "과대망상 바뀐 거잖아") */
+  function patchItems(v, sec, it) {
+    const out = [patchItem(v, sec, it)];
+    if (/저주/.test(sec.title) && it.tag) (it.lines || []).forEach(ln => {
+      const m = /^\s*([^\s:]+)\s*:/.exec(ln); if (!m) return;
+      const i = (N.curse || []).findIndex(x => x && x.replace(/\s/g, '') === m[1]);
+      if (i > 0) out.push(['curse/' + i, '변경']);
+    });
+    return out;
+  }
   function patchMap() {
     if (PATCH) return PATCH;
     PATCH = {};
@@ -3112,7 +3122,7 @@ const RUNLOG_OCR_TEMPLATES2 = {"H":23,"chars":{"2":{"w":18,"g":[1,2,19,62,106,14
     const cur = V.find(v => v.status === '현재' && (v.detail || []).length);
     if (!cur) return PATCH;
     PATCH_VER = cur.ver;
-    cur.detail.forEach((sec, si) => sec.items.forEach((it, ii) => { const [key, tag] = patchItem(cur, sec, it); if (key && tag) PATCH[key] = { ver: cur.ver, tag, s: si, i: ii }; }));
+    cur.detail.forEach((sec, si) => sec.items.forEach((it, ii) => patchItems(cur, sec, it).forEach(([key, tag]) => { if (key && tag && !PATCH[key]) PATCH[key] = { ver: cur.ver, tag, s: si, i: ii }; })));
     return PATCH;
   }
   const PT_ICO = { 상향: '▲', 하향: '▼', 변경: '◆', 교체: '⇄', 신규: '✦', 고침: '✎', 삭제: '✕' }; //패치 딱지 (사용자 2026-11-21 "상향 표시는 다른 디자인"): 카드 오른쪽 위 둥근 배지
@@ -3137,7 +3147,7 @@ const RUNLOG_OCR_TEMPLATES2 = {"H":23,"chars":{"2":{"w":18,"g":[1,2,19,62,106,14
   /* 판마다 패치노트 태그 (사용자 2026-11-29 "상향은 초록, 하향은 빨강"): VTAG[판][분류/번호] = 상향·하향·변경… */
   let VTAG = null;
   function verTag(ver, key) {
-    if (!VTAG) { VTAG = {}; ((typeof RUNLOG_VERSIONS !== 'undefined' && RUNLOG_VERSIONS) || []).forEach(v => { const m = VTAG[v.ver] = {}; (v.detail || []).forEach(sec => sec.items.forEach(it => { const [k, tag] = patchItem(v, sec, it); if (k && tag) m[k] = tag; })); }); }
+    if (!VTAG) { VTAG = {}; ((typeof RUNLOG_VERSIONS !== 'undefined' && RUNLOG_VERSIONS) || []).forEach(v => { const m = VTAG[v.ver] = {}; (v.detail || []).forEach(sec => sec.items.forEach(it => patchItems(v, sec, it).forEach(([k, tag]) => { if (k && tag && !m[k]) m[k] = tag; }))); }); }
     return (VTAG[ver] || {})[key] || '';
   }
   function hDiff(a, b, cls) { //a → b에서 b의 바뀐 토큰에 표시. cls: 상향 up · 하향 dn · 그 밖 chg
